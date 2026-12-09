@@ -66,7 +66,7 @@ export interface Task {
         name: string;
     } | null;
     task_description: string;
-    due_date: string;
+    due_date: string | null;
     status: Status;
     priority: Priority;
 }

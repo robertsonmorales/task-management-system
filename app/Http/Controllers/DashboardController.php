@@ -91,11 +91,12 @@ class DashboardController extends Controller
     private function present(Collection $tasks, string $today): Collection
     {
         return $tasks->map(function (Task $task) use ($today): array {
-            $dueDate = Carbon::parse($task->due_date)->toDateString();
+            $dueDate = $task->due_date ? Carbon::parse($task->due_date)->toDateString() : null;
 
             return [
                 ...$task->toListItem(),
                 'attention' => match (true) {
+                    $dueDate === null => 'high_priority',
                     $dueDate < $today => 'overdue',
                     $dueDate === $today => 'today',
                     default => 'high_priority',
