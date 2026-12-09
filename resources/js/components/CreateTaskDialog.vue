@@ -60,8 +60,8 @@ function defaultForm(): FormState {
 }
 
 // TaskController@index currently returns due_date as 'MM/DD/YYYY'; the date picker needs ISO 'YYYY-MM-DD'.
-function mdyToIso(mdy: string): string | undefined {
-    const [month, day, year] = mdy.split('/');
+function mdyToIso(mdy: string | null): string | undefined {
+    const [month, day, year] = (mdy ?? '').split('/');
 
     return month && day && year ? `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}` : undefined;
 }

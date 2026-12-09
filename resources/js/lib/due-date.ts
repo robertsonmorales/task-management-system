@@ -20,8 +20,8 @@ export type DueTone = 'overdue' | 'today' | 'soon' | 'later';
 /**
  * Parse the 'MM/DD/YYYY' due date sent by the server into a local date at midnight.
  */
-export function parseDueDate(mdy: string): Date | null {
-    const [month, day, year] = mdy.split('/').map(Number);
+export function parseDueDate(mdy: string | null): Date | null {
+    const [month, day, year] = (mdy ?? '').split('/').map(Number);
 
     return month && day && year ? new Date(year, month - 1, day) : null;
 }
@@ -29,11 +29,11 @@ export function parseDueDate(mdy: string): Date | null {
 /**
  * Describe a due date relative to today, e.g. "3 days overdue", "Due today", "Tomorrow", "Oct 4".
  */
-export function describeDueDate(mdy: string): { label: string; tone: DueTone } {
+export function describeDueDate(mdy: string | null): { label: string; tone: DueTone } {
     const dueDate = parseDueDate(mdy);
 
     if (!dueDate) {
-        return { label: mdy, tone: 'later' };
+        return { label: mdy ?? 'No due date', tone: 'later' };
     }
 
     const today = new Date();

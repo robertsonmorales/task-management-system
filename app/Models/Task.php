@@ -113,7 +113,7 @@ class Task extends Model
     /**
      * The shape the task lists and task detail view expect. Requires the assignee and creator relations.
      *
-     * @return array{id: int, task_name: string, task_description: ?string, due_date: string, priority: string, status: string, assign_to: ?array{id: int, name: string}, created_by: ?array{id: int, name: string}}
+     * @return array{id: int, task_name: string, task_description: ?string, due_date: ?string, priority: string, status: string, assign_to: ?array{id: int, name: string}, created_by: ?array{id: int, name: string}}
      */
     public function toListItem(): array
     {
@@ -121,7 +121,7 @@ class Task extends Model
             'id' => $this->id,
             'task_name' => $this->task_name,
             'task_description' => $this->task_description,
-            'due_date' => Carbon::parse($this->due_date)->format('m/d/Y'),
+            'due_date' => $this->due_date ? Carbon::parse($this->due_date)->format('m/d/Y') : null,
             'priority' => $this->priority,
             'status' => $this->status,
             'assign_to' => $this->assignee?->only(['id', 'name']),

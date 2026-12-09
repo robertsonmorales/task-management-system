@@ -94,8 +94,8 @@ class AdminDashboardController extends Controller
         $counts = Task::query()
             ->due($range)
             ->selectRaw("SUM(CASE WHEN status != 'Completed' AND due_date < ? THEN 1 ELSE 0 END) AS overdue", [$today])
-            ->selectRaw("SUM(CASE WHEN status = 'Pending' AND due_date >= ? THEN 1 ELSE 0 END) AS pending", [$today])
-            ->selectRaw("SUM(CASE WHEN status = 'In Progress' AND due_date >= ? THEN 1 ELSE 0 END) AS in_progress", [$today])
+            ->selectRaw("SUM(CASE WHEN status = 'Pending' AND (due_date IS NULL OR due_date >= ?) THEN 1 ELSE 0 END) AS pending", [$today])
+            ->selectRaw("SUM(CASE WHEN status = 'In Progress' AND (due_date IS NULL OR due_date >= ?) THEN 1 ELSE 0 END) AS in_progress", [$today])
             ->selectRaw("SUM(CASE WHEN status = 'Completed' THEN 1 ELSE 0 END) AS completed")
             ->toBase()
             ->first();
