@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Log;
 use Session;
+use Validator;
 
 class TaskController extends Controller
 {
@@ -337,5 +338,40 @@ class TaskController extends Controller
         $cases = collect($values)->map(fn (string $value, int $position) => "WHEN ? THEN {$position}")->implode(' ');
 
         return $query->orderByRaw("CASE {$column} {$cases} END {$direction}", $values);
+    }
+
+    public function requestTask(Request $request)
+    {
+        $validated = Validator::make([
+            'task_name' => $request->input('form__name'),
+            'task_description' => $request->input('form__message'),
+            'due_date' => $request->input('form__due_date'),
+            'priority' => $request->input('form__priority'),
+        ], [
+            'task_name' => 'bail|required|max:255',
+            'task_description' => 'nullable|max:5000',
+            'due_date' => 'nullable|date',
+            'priority' => 'required|in:Low,Normal,High,Urgent',
+        ], [], [
+            'task_name' => 'Task Name',
+            'task_description' => 'Task Description',
+            'due_date' => 'Due Date',
+            'priority' => 'Priority',
+        ])->validate();
+
+        $this->task->create([
+            'task_name' => sanitizer($validated['task_name']),
+            'task_description' => $validated['task_description'],
+            'due_date' => sanitizer($validated['due_date']),
+            'priority' => sanitizer($validated['priority']),
+            'user_id' => $request->user()->id,
+            'assign_to' => $request->user()->id,
+            'status' => 'Pending',
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Task requested successfully.',
+        ], 201);
     }
 }
