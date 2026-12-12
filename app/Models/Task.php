@@ -22,6 +22,7 @@ class Task extends Model
         'status',
         'user_id',
         'assign_to',
+        'project_id',
     ];
 
     public function scopePriority($query, string $priority)
@@ -100,6 +101,25 @@ class Task extends Model
         return $query->where('assign_to', auth()->id());
     }
 
+    /**
+     * Admins see every task; everyone else sees the tasks assigned to them and every task in their projects.
+     */
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        if ($user->isAdmin()) {
+            return $query;
+        }
+
+        return $query->where(fn (Builder $visible) => $visible
+            ->where('assign_to', $user->id)
+            ->orWhereIn('project_id', $user->projects()->select('projects.id')));
+    }
+
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
+    }
+
     public function assignee(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assign_to');
@@ -113,7 +133,7 @@ class Task extends Model
     /**
      * The shape the task lists and task detail view expect. Requires the assignee and creator relations.
      *
-     * @return array{id: int, task_name: string, task_description: ?string, due_date: ?string, priority: string, status: string, assign_to: ?array{id: int, name: string}, created_by: ?array{id: int, name: string}}
+     * @return array{id: int, task_name: string, task_description: ?string, due_date: ?string, priority: string, status: string, assign_to: ?array{id: int, name: string}, created_by: ?array{id: int, name: string}, project: ?array{id: int, name: string}}
      */
     public function toListItem(): array
     {
@@ -126,6 +146,7 @@ class Task extends Model
             'status' => $this->status,
             'assign_to' => $this->assignee?->only(['id', 'name']),
             'created_by' => $this->creator?->only(['id', 'name']),
+            'project' => $this->project?->only(['id', 'name']),
         ];
     }
 }

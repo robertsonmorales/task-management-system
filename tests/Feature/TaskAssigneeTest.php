@@ -61,10 +61,12 @@ test('admin can reassign a task on update while a regular user cannot', function
 
     expect($task->fresh()->assign_to)->toBe($otherUser->id);
 
-    $this->actingAs($user)
-        ->put("/tasks/{$task->id}", taskPayload(['status' => 'Pending', 'assign_to' => $otherUser->id]));
+    $ownTask = Task::factory()->create(['user_id' => $user->id, 'assign_to' => $user->id]);
 
-    expect($task->fresh()->assign_to)->toBe($user->id);
+    $this->actingAs($user)
+        ->put("/tasks/{$ownTask->id}", taskPayload(['task_name' => 'Own task', 'status' => 'Pending', 'assign_to' => $otherUser->id]));
+
+    expect($ownTask->fresh()->assign_to)->toBe($user->id);
 });
 
 test('admin can search users of any role once three characters are typed', function () {

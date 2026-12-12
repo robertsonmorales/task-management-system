@@ -10,8 +10,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PRIORITY_OPTIONS, priorityColorClass } from '@/lib/priority';
 import { STATUS_OPTIONS, statusBadgeClass } from '@/lib/status';
-import type { AssigneeOption, Priority, SharedData, Status, Task } from '@/types';
-import { ChevronDown, Flag } from 'lucide-vue-next';
+import type { AssigneeOption, Priority, ProjectOption, SharedData, Status, Task } from '@/types';
+import { ChevronDown, Flag, FolderKanban } from 'lucide-vue-next';
 import { computed, reactive, watch } from 'vue';
 import { useForm, usePage } from '@inertiajs/vue3';
 
@@ -22,6 +22,7 @@ export interface NewTaskPayload {
     priority: Priority;
     status: Status;
     assign_to?: number;
+    project_id: number | null;
 }
 
 export interface UpdateTaskPayload extends NewTaskPayload {
@@ -46,6 +47,7 @@ interface FormState {
     priority: Priority;
     status: Status;
     assignee: AssigneeOption | null;
+    project: ProjectOption | null;
 }
 
 function defaultForm(): FormState {
@@ -56,6 +58,7 @@ function defaultForm(): FormState {
         priority: 'Normal',
         status: 'Pending',
         assignee: null,
+        project: null,
     };
 }
 
@@ -74,13 +77,54 @@ function formStateFromTask(task: Task): FormState {
         priority: task.priority,
         status: task.status,
         assignee: task.assign_to ? { id: task.assign_to.id, name: task.assign_to.name, email: '' } : null,
+        project: task.project ? projectOptionFor(task) : null,
     };
+}
+
+/**
+ * The task's own project, even when it is archived and so missing from the open project options.
+ * Its only known member then is the current assignee, which keeps the task editable.
+ */
+function projectOptionFor(task: Task): ProjectOption | null {
+    if (!task.project) {
+        return null;
+    }
+
+    return (
+        page.props.projectOptions.find((option) => option.id === task.project?.id) ?? {
+            id: task.project.id,
+            name: task.project.name,
+            members: task.assign_to ? [{ id: task.assign_to.id, name: task.assign_to.name, email: '' }] : [],
+        }
+    );
 }
 
 const isEditMode = computed(() => !!props.task?.id);
 
 const page = usePage<SharedData>();
 const isAdmin = computed(() => page.props.auth.user.user_role_id === 1);
+const projectChoices = computed(() => {
+    const current = form.project;
+
+    return current && !page.props.projectOptions.some((option) => option.id === current.id)
+        ? [current, ...page.props.projectOptions]
+        : page.props.projectOptions;
+});
+const needsAssignee = computed(() => isAdmin.value || !!form.project);
+
+/**
+ * Pick a project, or none. The assignee must be one of its members, so default it to the current user when
+ * they are a member and clear it otherwise.
+ */
+function selectProject(project: ProjectOption | null) {
+    form.project = project;
+
+    if (!project || project.members.some((member) => member.id === form.assignee?.id)) {
+        return;
+    }
+
+    form.assignee = project.members.find((member) => member.id === page.props.auth.user.id) ?? null;
+}
 
 const form = reactive<FormState>(defaultForm());
 const errors = reactive<Partial<Record<keyof FormState, string>>>({});
@@ -105,7 +149,7 @@ function validate(): boolean {
     errors.task_description = stripHtml(form.task_description) ? undefined : 'Task description is required.';
     errors.due_date = form.due_date ? undefined : 'Due date is required.';
     errors.priority = form.priority ? undefined : 'Priority is required.';
-    errors.assignee = !isAdmin.value || form.assignee ? undefined : 'Assignee is required.';
+    errors.assignee = !needsAssignee.value || form.assignee ? undefined : 'Assignee is required.';
 
     return !Object.values(errors).some(Boolean);
 }
@@ -121,7 +165,8 @@ function submitTask() {
         due_date: form.due_date,
         priority: form.priority,
         status: form.status,
-        ...(isAdmin.value && form.assignee ? { assign_to: form.assignee.id } : {}),
+        project_id: form.project?.id ?? null,
+        ...(needsAssignee.value && form.assignee ? { assign_to: form.assignee.id } : {}),
     };
 
     if (isEditMode.value && props.task) {
@@ -202,9 +247,53 @@ function submitTask() {
                     </div>
                 </div>
 
-                <div v-if="isAdmin" class="grid gap-2">
+                <div v-if="projectChoices.length || form.project" class="grid gap-2">
+                    <Label>Project</Label>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger as-child>
+                            <Button type="button" variant="outline" class="w-full justify-between">
+                                <span class="flex items-center gap-x-2">
+                                    <FolderKanban class="size-4" />
+                                    {{ form.project?.name ?? 'No project' }}
+                                </span>
+                                <ChevronDown class="size-4 opacity-50" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent class="w-[--radix-dropdown-menu-trigger-width]" align="start">
+                            <DropdownMenuRadioGroup
+                                :model-value="form.project ? String(form.project.id) : 'none'"
+                                @update:model-value="(value) => selectProject(projectChoices.find((option) => String(option.id) === value) ?? null)"
+                            >
+                                <DropdownMenuRadioItem value="none">No project</DropdownMenuRadioItem>
+                                <DropdownMenuRadioItem v-for="option in projectChoices" :key="option.id" :value="String(option.id)">
+                                    {{ option.name }}
+                                </DropdownMenuRadioItem>
+                            </DropdownMenuRadioGroup>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
+
+                <div v-if="needsAssignee" class="grid gap-2">
                     <Label>Assign To</Label>
-                    <AssigneeSearchSelect v-model="form.assignee" />
+                    <DropdownMenu v-if="form.project">
+                        <DropdownMenuTrigger as-child>
+                            <Button type="button" variant="outline" class="w-full justify-between font-normal">
+                                <span :class="form.assignee ? '' : 'text-muted-foreground'">{{ form.assignee?.name ?? 'Select a member' }}</span>
+                                <ChevronDown class="size-4 opacity-50" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent class="w-[--radix-dropdown-menu-trigger-width]" align="start">
+                            <DropdownMenuRadioGroup
+                                :model-value="form.assignee ? String(form.assignee.id) : ''"
+                                @update:model-value="(value) => (form.assignee = form.project?.members.find((member) => String(member.id) === value) ?? null)"
+                            >
+                                <DropdownMenuRadioItem v-for="member in form.project.members" :key="member.id" :value="String(member.id)">
+                                    {{ member.name }}
+                                </DropdownMenuRadioItem>
+                            </DropdownMenuRadioGroup>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                    <AssigneeSearchSelect v-else v-model="form.assignee" />
                     <InputError :message="errors.assignee" />
                 </div>
 

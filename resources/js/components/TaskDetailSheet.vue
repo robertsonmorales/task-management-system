@@ -86,6 +86,8 @@ function editTask() {
                             <span v-if="due?.tone !== 'later'" class="block text-xs text-muted-foreground">{{ fullDueDate }}</span>
                         </dd>
 
+                        <dt class="text-muted-foreground">Project</dt>
+                        <dd>{{ task.project?.name ?? 'No project' }}</dd>
                         <dt class="text-muted-foreground">Assignee</dt>
                         <dd>{{ task.assign_to?.name ?? 'Unassigned' }}</dd>
 

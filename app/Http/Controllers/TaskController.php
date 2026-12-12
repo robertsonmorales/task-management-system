@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -49,9 +50,10 @@ class TaskController extends Controller
             'status',
             'user_id',
             'assign_to',
+            'project_id',
             'created_at',
             'updated_at',
-        ])->with(['assignee:id,name', 'creator:id,name'])->myTasks();
+        ])->with(['assignee:id,name', 'creator:id,name', 'project:id,name'])->visibleTo($request->user());
 
         $canSortByAssignee = $request->user()->isAdmin();
         $sort = $this->resolveSort($request, $canSortByAssignee);
@@ -68,6 +70,7 @@ class TaskController extends Controller
                 'status' => $request->input('status'),
                 'due' => $request->input('due'),
                 'assignee' => $this->assigneeFilter($request),
+                'project' => $this->projectFilter($request),
                 'sort' => $sort['column'],
                 'direction' => $sort['direction'],
             ],
@@ -95,10 +98,12 @@ class TaskController extends Controller
                 'due_date' => 'nullable|date',
                 'priority' => 'required|in:Low,Normal,High,Urgent',
                 'status' => 'nullable|in:Pending,In Progress,Completed',
+                'project_id' => $this->projectRules($request),
                 'assign_to' => $this->assigneeRules($request),
             ]);
 
             $this->task->create([
+                'project_id' => $request->input('project_id'),
                 'task_name' => sanitizer($request->input('task_name')),
                 'task_description' => $request->input('task_description'),
                 'due_date' => sanitizer($request->input('due_date')),
@@ -138,6 +143,8 @@ class TaskController extends Controller
      */
     public function update(Request $request, string $id)
     {
+        $task = $this->visibleTask($request, $id);
+
         try {
             $request->validate([
                 'task_name' => ['bail', 'required', 'max:255', Rule::unique('tasks')->ignore($id)],
@@ -145,15 +152,17 @@ class TaskController extends Controller
                 'due_date' => 'nullable|date',
                 'priority' => 'required|in:Low,Normal,High,Urgent',
                 'status' => 'required|in:Pending,In Progress,Completed',
-                'assign_to' => $this->assigneeRules($request),
+                'project_id' => $this->projectRules($request, $task),
+                'assign_to' => $this->assigneeRules($request, $task),
             ]);
 
-            $this->task->find($id)->update([
+            $task->update([
                 'task_name' => sanitizer($request->input('task_name')),
                 'task_description' => $request->input('task_description'),
                 'due_date' => sanitizer($request->input('due_date')),
                 'priority' => sanitizer($request->input('priority')),
-                'assign_to' => $this->resolveAssigneeId($request),
+                'project_id' => $this->effectiveProject($request, $task)?->id,
+                'assign_to' => $this->resolveAssigneeId($request, $task),
                 'status' => sanitizer($request->input('status')),
                 'updated_by' => auth()->id(),
             ]);
@@ -169,10 +178,14 @@ class TaskController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
+        $task = $this->visibleTask($request, $id);
+
+        abort_unless($this->canDelete($request->user(), $task), 403);
+
         try {
-            $this->task->find($id)->delete();
+            $task->delete();
 
             return $this->goToLandingPage(true, 'Task deleted successfully.');
         } catch (\Throwable $th) {
@@ -194,31 +207,113 @@ class TaskController extends Controller
     }
 
     /**
-     * Validation rules for the assignee. Only admins pick an assignee, so it is required for them only.
-     *
-     * @return array<int, mixed>
+     * Find a task the current user can see, or fail with a 404 so hidden tasks are never revealed.
      */
-    private function assigneeRules(Request $request): array
+    private function visibleTask(Request $request, string $id): Task
     {
-        return [Rule::requiredIf(fn () => $request->user()->isAdmin()), 'nullable', 'integer', 'exists:users,id'];
+        return $this->task->visibleTo($request->user())->findOrFail($id);
     }
 
     /**
-     * Admins assign the task to the selected user; regular users are always assigned to themselves.
+     * Only the task creator, the owner of its project and admins can delete a task.
      */
-    private function resolveAssigneeId(Request $request): int
+    private function canDelete(User $user, Task $task): bool
     {
-        return $request->user()->isAdmin()
+        return $user->isAdmin() || $task->user_id === $user->id || $task->project?->owner_id === $user->id;
+    }
+
+    /**
+     * The project the task will belong to: the submitted one, or the task's current one when none is submitted.
+     */
+    private function effectiveProject(Request $request, ?Task $task): ?Project
+    {
+        $projectId = $request->has('project_id') ? $request->input('project_id') : $task?->project_id;
+
+        return $projectId ? Project::find($projectId) : null;
+    }
+
+    /**
+     * Validation rules for the project. A project must be open to the user, and a task cannot be created in
+     * or moved into an archived one (editing a task already in it is fine).
+     *
+     * @return array<int, mixed>
+     */
+    private function projectRules(Request $request, ?Task $task = null): array
+    {
+        return ['bail', 'nullable', 'integer', 'exists:projects,id', function (string $attribute, mixed $value, \Closure $fail) use ($request, $task): void {
+            $project = Project::find($value);
+
+            if (! $project->isAccessibleBy($request->user())) {
+                $fail('You are not a member of that project.');
+            } elseif ($project->archived_at && $project->id !== $task?->project_id) {
+                $fail('That project is archived.');
+            }
+        }];
+    }
+
+    /**
+     * Validation rules for the assignee. In a project the assignee is required and must be a project member
+     * (or already the task's assignee). Outside a project only admins pick one, so it is required for them only.
+     *
+     * @return array<int, mixed>
+     */
+    private function assigneeRules(Request $request, ?Task $task = null): array
+    {
+        $project = $this->effectiveProject($request, $task);
+
+        if (! $project) {
+            return [Rule::requiredIf(fn () => $request->user()->isAdmin()), 'nullable', 'integer', 'exists:users,id'];
+        }
+
+        return ['bail', 'required', 'integer', 'exists:users,id', function (string $attribute, mixed $value, \Closure $fail) use ($project, $task): void {
+            $isCurrentAssignee = $task?->project_id === $project->id && (int) $value === $task->assign_to;
+
+            if (! $isCurrentAssignee && ! $project->members()->whereKey($value)->exists()) {
+                $fail('The assignee must be a member of the project.');
+            }
+        }];
+    }
+
+    /**
+     * In a project the chosen member is assigned. Otherwise admins assign the task to the selected user and
+     * regular users are always assigned to themselves.
+     */
+    private function resolveAssigneeId(Request $request, ?Task $task = null): int
+    {
+        return $request->user()->isAdmin() || $this->effectiveProject($request, $task)
             ? (int) $request->input('assign_to')
             : (int) auth()->id();
     }
 
     /**
+     * The active project filter with a display name for its chip, or null when not filtering by project.
+     * "none" shows tasks without a project; ids of projects the user cannot see are ignored.
+     *
+     * @return array{id: string, name: string}|null
+     */
+    private function projectFilter(Request $request): ?array
+    {
+        $project = $request->input('project');
+
+        if ($project === 'none') {
+            return ['id' => 'none', 'name' => 'No project'];
+        }
+
+        if (! is_string($project) || ! ctype_digit($project)) {
+            return null;
+        }
+
+        $name = Project::visibleTo($request->user())->whereKey($project)->value('name');
+
+        return $name ? ['id' => $project, 'name' => $name] : null;
+    }
+
+    /**
      * Mark one of the current user's tasks as completed.
      */
-    public function markAsCompleted(string $id): RedirectResponse
+    public function markAsCompleted(Request $request, string $id): RedirectResponse
     {
-        $this->task->myTasks()->findOrFail($id)->update([
+        $this->visibleTask($request, $id)->update([
             'status' => 'Completed',
             'updated_by' => auth()->id(),
         ]);
@@ -247,6 +342,10 @@ class TaskController extends Controller
         }
 
         $query->due($request->input('due'));
+
+        if ($project = $this->projectFilter($request)) {
+            $project['id'] === 'none' ? $query->whereNull('project_id') : $query->where('project_id', $project['id']);
+        }
 
         if ($request->user()->isAdmin() && $this->isValidAssigneeFilter($request->input('assignee'))) {
             $query->assignedTo($request->input('assignee'));

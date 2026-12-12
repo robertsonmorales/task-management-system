@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('tasks', function (Blueprint $table) {
             $table->id();
             $table->string('task_name', 255);
-            $table->date('due_date');
+            $table->date('due_date')->nullable();
             $table->enum('priority', ['Low', 'Normal', 'High', 'Urgent'])->default('Normal');
             $table->text('task_description', 5000);
             $table->foreignId('user_id')->constrained('users')->onDelete('cascade')->comment('as created_by');

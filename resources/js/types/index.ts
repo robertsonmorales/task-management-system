@@ -18,6 +18,7 @@ export interface NavItem {
 
 export interface SharedData {
     name: string;
+    projectOptions: ProjectOption[];
     quote: { message: string; author: string };
     auth: Auth;
     flash: {
@@ -50,6 +51,32 @@ export interface AssigneeOption {
     email: string;
 }
 
+export interface ProjectMember {
+    id: number;
+    name: string;
+    email: string;
+}
+
+export interface Project {
+    id: number;
+    name: string;
+    description: string | null;
+    owner: { id: number; name: string } | null;
+    members: ProjectMember[];
+    tasks_count: number;
+    archived_at: string | null;
+    can_manage: boolean;
+}
+
+/**
+ * An open project the user can put tasks in, with the members who can be assigned.
+ */
+export interface ProjectOption {
+    id: number;
+    name: string;
+    members: ProjectMember[];
+}
+
 export type Priority = 'Low' | 'Normal' | 'High' | 'Urgent';
 
 export type Status = 'Pending' | 'In Progress' | 'Completed';
@@ -69,6 +96,10 @@ export interface Task {
     due_date: string | null;
     status: Status;
     priority: Priority;
+    project?: {
+        id: number;
+        name: string;
+    } | null;
 }
 
 export type AttentionReason = 'overdue' | 'today' | 'high_priority';
@@ -128,6 +159,7 @@ export interface TaskFilters {
     status: Status | null;
     due: string | null;
     assignee: AssigneeFilter | null;
+    project: AssigneeFilter | null;
     sort: TaskSortColumn | null;
     direction: SortDirection | null;
 }

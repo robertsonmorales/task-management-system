@@ -53,6 +53,7 @@ function visit(overrides: QueryOverrides = {}) {
     const query: Record<string, string | number | null> = {
         ...props.filters,
         assignee: props.filters.assignee?.id ?? null,
+        project: props.filters.project?.id ?? null,
         search: search.value,
         per_page: props.tasks.per_page,
         ...overrides,
@@ -95,7 +96,7 @@ function clearSearch() {
 const filterDialogOpen = ref(false);
 
 function applyFilters(filters: AppliedFilters) {
-    visit({ ...filters, assignee: filters.assignee?.id ?? null });
+    visit({ ...filters, assignee: filters.assignee?.id ?? null, project: filters.project?.id ?? null });
 }
 
 const activeFilterChips = computed(() => {
@@ -117,6 +118,10 @@ const activeFilterChips = computed(() => {
         chips.push({ key: 'assignee', label: `Assignee: ${props.filters.assignee.name}` });
     }
 
+    if (props.filters.project) {
+        chips.push({ key: 'project', label: `Project: ${props.filters.project.name}` });
+    }
+
     return chips;
 });
 
@@ -125,7 +130,7 @@ function removeFilter(key: keyof AppliedFilters) {
 }
 
 function clearAllFilters() {
-    visit({ priority: null, status: null, due: null, assignee: null });
+    visit({ priority: null, status: null, due: null, assignee: null, project: null });
 }
 
 interface TableColumn {
@@ -294,6 +299,9 @@ function markAsCompleted(task: Task) {
                                 </button>
                                 <template v-else>{{ column.label }}</template>
                             </th>
+                            <th class="border-b border-sidebar-border px-4 py-2 text-left text-xs font-semibold text-gray-500 dark:text-gray-400">
+                                Project
+                            </th>
                             <th
                                 v-if="isAdmin"
                                 class="border-b border-sidebar-border px-4 py-2 text-left text-xs font-semibold text-gray-500 dark:text-gray-400"
@@ -321,6 +329,7 @@ function markAsCompleted(task: Task) {
                             <td class="border-b border-sidebar-border px-4 py-2 text-sm">
                                 <StatusIndicator :status="task.status" />
                             </td>
+                            <td class="border-b border-sidebar-border px-4 py-2 text-sm text-muted-foreground">{{ task.project?.name ?? '—' }}</td>
                             <td v-if="isAdmin" class="border-b border-sidebar-border px-4 py-2 text-sm font-medium text-muted-foreground">
                                 {{ task.created_by?.name ?? '�' }}
                             </td>
@@ -374,7 +383,7 @@ function markAsCompleted(task: Task) {
                             </td>
                         </tr>
                         <tr v-if="tasks.data.length <= 0">
-                            <td :colspan="isAdmin ? 7 : 6" class="text-center w-full h-full py-10">
+                            <td :colspan="isAdmin ? 8 : 7" class="text-center w-full h-full py-10">
                                 <div class="flex items-center flex-col gap-4">
                                     <Notebook />
                                     <p class="text-sm text-neutral-600">You have no assigned Task yet.</p>

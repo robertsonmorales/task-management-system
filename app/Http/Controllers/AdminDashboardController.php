@@ -43,7 +43,7 @@ class AdminDashboardController extends Controller
             'period' => $period,
             'statusBreakdown' => fn (): array => $this->statusBreakdown(self::$PERIODS[$period]),
             'overdueTasks' => fn (): Collection => Task::query()
-                ->with(['assignee:id,name', 'creator:id,name'])
+                ->with(['assignee:id,name', 'creator:id,name', 'project:id,name'])
                 ->overdue()
                 ->orderByPriorityDesc()
                 ->orderBy('due_date')

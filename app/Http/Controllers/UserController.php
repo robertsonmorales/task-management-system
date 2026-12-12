@@ -13,11 +13,12 @@ class UserController extends Controller
     protected static $SEARCH_LIMIT = 10;
 
     /**
-     * Search users of any role by name or email for the task assignee dropdown. Admin only.
+     * Search users of any role by name or email for the task assignee and project member dropdowns.
+     * Admins and project owners only.
      */
     public function search(Request $request): JsonResponse
     {
-        abort_unless($request->user()->isAdmin(), 403);
+        abort_unless($request->user()->isAdmin() || $request->user()->ownedProjects()->exists(), 403);
 
         $keyword = trim((string) $request->input('q'));
 

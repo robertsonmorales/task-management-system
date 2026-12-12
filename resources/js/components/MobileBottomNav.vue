@@ -5,7 +5,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { cn } from '@/lib/utils';
 import type { SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
-import { House, ListTodo, LogOut, Menu, Palette, Plus, Settings } from 'lucide-vue-next';
+import { FolderKanban, House, ListTodo, LogOut, Menu, Palette, Plus, Settings } from 'lucide-vue-next';
 import { ref } from 'vue';
 
 const page = usePage<SharedData>();
@@ -15,6 +15,7 @@ const isAdmin = page.props.auth.user.user_role_id === 1;
 const navItems = [
     { title: 'Home', href: isAdmin ? '/admin-dashboard' : '/dashboard', icon: House },
     { title: 'Tasks', href: '/tasks', icon: ListTodo },
+    { title: 'Projects', href: '/projects', icon: FolderKanban },
 ];
 
 function isCurrent(href: string): boolean {
@@ -30,7 +31,7 @@ const itemClass = 'flex min-h-14 flex-col items-center justify-center gap-1 text
 <template>
     <nav
         aria-label="Primary"
-        class="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-sidebar-border/70 bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        class="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-sidebar-border/70 bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
     >
         <Link
             v-for="item in navItems"
