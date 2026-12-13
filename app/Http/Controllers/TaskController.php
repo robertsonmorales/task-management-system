@@ -276,13 +276,13 @@ class TaskController extends Controller
 
     /**
      * In a project the chosen member is assigned. Otherwise admins assign the task to the selected user and
-     * regular users are always assigned to themselves.
+     * regular users are assigned to themselves, and an edited task keeps its current assignee.
      */
     private function resolveAssigneeId(Request $request, ?Task $task = null): int
     {
         return $request->user()->isAdmin() || $this->effectiveProject($request, $task)
             ? (int) $request->input('assign_to')
-            : (int) auth()->id();
+            : (int) ($task?->assign_to ?? auth()->id());
     }
 
     /**

@@ -24,6 +24,7 @@ class DatabaseSeeder extends Seeder
             UserRoleSeeder::class,
             UserSeeder::class,
             ClickUpTaskSeeder::class,
+            ProjectSeeder::class,
         ]);
     }
 }

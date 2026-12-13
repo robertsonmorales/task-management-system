@@ -100,6 +100,18 @@ test('a member can edit another member\'s task in the project', function () {
     expect($task->fresh()->task_name)->toBe('Renamed');
 });
 
+test('removing the project from a teammate\'s task keeps the teammate as assignee', function () {
+    $member = User::factory()->create();
+    $teammate = User::factory()->create();
+    $project = projectWithMembers($member, $teammate);
+    $task = Task::factory()->create(['project_id' => $project->id, 'assign_to' => $teammate->id, 'user_id' => $teammate->id]);
+
+    $this->actingAs($member)->put("/tasks/{$task->id}", projectTaskPayload(['task_name' => $task->task_name, 'project_id' => null]))
+        ->assertSessionHas('success', true);
+
+    expect($task->fresh())->project_id->toBeNull()->assign_to->toBe($teammate->id);
+});
+
 test('a task whose assignee left the project can be edited while the assignee is unchanged', function () {
     $member = User::factory()->create();
     $former = User::factory()->create();
