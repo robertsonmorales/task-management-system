@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Task extends Model
 {
@@ -120,6 +121,21 @@ class Task extends Model
         return $this->belongsTo(Project::class);
     }
 
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(Tag::class)->withTimestamps();
+    }
+
+    /**
+     * Replace all tags of the task. Names must already be trimmed and de-duplicated.
+     *
+     * @param  array<int, string>  $names
+     */
+    public function syncTags(array $names): void
+    {
+        $this->tags()->sync(array_map(fn (string $name) => Tag::named($name)->id, $names));
+    }
+
     public function assignee(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assign_to');
@@ -133,7 +149,7 @@ class Task extends Model
     /**
      * The shape the task lists and task detail view expect. Requires the assignee and creator relations.
      *
-     * @return array{id: int, task_name: string, task_description: ?string, due_date: ?string, priority: string, status: string, assign_to: ?array{id: int, name: string}, created_by: ?array{id: int, name: string}, project: ?array{id: int, name: string}}
+     * @return array{id: int, task_name: string, task_description: ?string, due_date: ?string, priority: string, status: string, assign_to: ?array{id: int, name: string}, created_by: ?array{id: int, name: string}, project: ?array{id: int, name: string}, tags: array<int, string>}
      */
     public function toListItem(): array
     {
@@ -147,6 +163,7 @@ class Task extends Model
             'assign_to' => $this->assignee?->only(['id', 'name']),
             'created_by' => $this->creator?->only(['id', 'name']),
             'project' => $this->project?->only(['id', 'name']),
+            'tags' => $this->tags->pluck('name')->sort()->values()->all(),
         ];
     }
 }

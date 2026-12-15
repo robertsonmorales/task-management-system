@@ -122,6 +122,10 @@ const activeFilterChips = computed(() => {
         chips.push({ key: 'project', label: `Project: ${props.filters.project.name}` });
     }
 
+    if (props.filters.tag) {
+        chips.push({ key: 'tag', label: `Tag: ${props.filters.tag}` });
+    }
+
     return chips;
 });
 
@@ -130,7 +134,7 @@ function removeFilter(key: keyof AppliedFilters) {
 }
 
 function clearAllFilters() {
-    visit({ priority: null, status: null, due: null, assignee: null, project: null });
+    visit({ priority: null, status: null, due: null, assignee: null, project: null, tag: null });
 }
 
 interface TableColumn {
@@ -317,6 +321,9 @@ function markAsCompleted(task: Task) {
                         <tr v-for="task in tasks.data" :key="task.id">
                             <td class="border-b border-sidebar-border px-4 py-2 text-sm font-medium">
                                 <button type="button" class="text-left hover:text-blue-900 lg:truncate lg:w-80" @click="openTaskDetail(task)">{{ task.task_name }}</button>
+                                <div v-if="task.tags?.length" class="mt-1 flex flex-wrap gap-1">
+                                    <span v-for="tag in task.tags" :key="tag" class="rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">{{ tag }}</span>
+                                </div>
                             </td>
                             <td class="border-b border-sidebar-border px-4 py-2 text-sm font-medium flex items-center gap-2">
                                 <div class="bg-primary text-white size-6 flex text-xs uppercase items-center justify-center rounded-full">{{ task.assign_to?.name.charAt(0) }}</div>

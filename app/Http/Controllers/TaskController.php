@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Project;
+use App\Models\Tag;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -53,7 +54,7 @@ class TaskController extends Controller
             'project_id',
             'created_at',
             'updated_at',
-        ])->with(['assignee:id,name', 'creator:id,name', 'project:id,name'])->visibleTo($request->user());
+        ])->with(['assignee:id,name', 'creator:id,name', 'project:id,name', 'tags:id,name'])->visibleTo($request->user());
 
         $canSortByAssignee = $request->user()->isAdmin();
         $sort = $this->resolveSort($request, $canSortByAssignee);
@@ -71,6 +72,7 @@ class TaskController extends Controller
                 'due' => $request->input('due'),
                 'assignee' => $this->assigneeFilter($request),
                 'project' => $this->projectFilter($request),
+                'tag' => $this->tagFilter($request),
                 'sort' => $sort['column'],
                 'direction' => $sort['direction'],
             ],
@@ -92,7 +94,10 @@ class TaskController extends Controller
     public function store(Request $request)
     {
         try {
+            $tags = $this->tagNames($request);
             $request->validate([
+                'tags' => 'nullable|array|max:10',
+                'tags.*' => 'string|max:50',
                 'task_name' => 'bail|required|max:255|unique:tasks',
                 'task_description' => 'nullable|max:5000',
                 'due_date' => 'nullable|date',
@@ -102,7 +107,7 @@ class TaskController extends Controller
                 'assign_to' => $this->assigneeRules($request),
             ]);
 
-            $this->task->create([
+            $task = $this->task->create([
                 'project_id' => $request->input('project_id'),
                 'task_name' => sanitizer($request->input('task_name')),
                 'task_description' => $request->input('task_description'),
@@ -112,6 +117,7 @@ class TaskController extends Controller
                 'assign_to' => $this->resolveAssigneeId($request),
                 'status' => $request->input('status') ?? 'Pending',
             ]);
+            $task->syncTags($tags ?? []);
 
             return $this->goToLandingPage(true, 'Task added successfully.');
 
@@ -146,7 +152,10 @@ class TaskController extends Controller
         $task = $this->visibleTask($request, $id);
 
         try {
+            $tags = $this->tagNames($request);
             $request->validate([
+                'tags' => 'nullable|array|max:10',
+                'tags.*' => 'string|max:50',
                 'task_name' => ['bail', 'required', 'max:255', Rule::unique('tasks')->ignore($id)],
                 'task_description' => 'nullable|max:5000',
                 'due_date' => 'nullable|date',
@@ -166,6 +175,10 @@ class TaskController extends Controller
                 'status' => sanitizer($request->input('status')),
                 'updated_by' => auth()->id(),
             ]);
+
+            if ($tags !== null) {
+                $task->syncTags($tags);
+            }
 
             return $this->goToLandingPage(true, 'Task updated successfully.');
         } catch (\Throwable $th) {
@@ -286,6 +299,55 @@ class TaskController extends Controller
     }
 
     /**
+     * The submitted tag names, trimmed, without blanks and without case-insensitive repeats, put back into the
+     * request so validation sees them. Null when the request has no "tags" key (an update then keeps its tags).
+     *
+     * @return array<int, string>|null
+     */
+    private function tagNames(Request $request): ?array
+    {
+        if (! $request->has('tags')) {
+            return null;
+        }
+
+        $names = $request->input('tags');
+
+        if (! is_array($names)) {
+            return null;
+        }
+
+        $unique = [];
+
+        foreach ($names as $name) {
+            $name = is_string($name) ? trim($name) : '';
+
+            if ($name === '') {
+                continue;
+            }
+
+            $unique[mb_strtolower($name)] ??= $name;
+        }
+
+        $request->merge(['tags' => array_values($unique)]);
+
+        return array_values($unique);
+    }
+
+    /**
+     * The stored name of the requested tag (matched whatever the case), or null when it does not exist.
+     */
+    private function tagFilter(Request $request): ?string
+    {
+        $tag = $request->input('tag');
+
+        if (! is_string($tag) || trim($tag) === '') {
+            return null;
+        }
+
+        return Tag::whereRaw('lower(name) = ?', [mb_strtolower(trim($tag))])->value('name');
+    }
+
+    /**
      * The active project filter with a display name for its chip, or null when not filtering by project.
      * "none" shows tasks without a project; ids of projects the user cannot see are ignored.
      *
@@ -345,6 +407,10 @@ class TaskController extends Controller
 
         if ($project = $this->projectFilter($request)) {
             $project['id'] === 'none' ? $query->whereNull('project_id') : $query->where('project_id', $project['id']);
+        }
+
+        if ($tag = $this->tagFilter($request)) {
+            $query->whereHas('tags', fn (Builder $tags) => $tags->where('name', $tag));
         }
 
         if ($request->user()->isAdmin() && $this->isValidAssigneeFilter($request->input('assignee'))) {

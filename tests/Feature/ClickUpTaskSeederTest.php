@@ -1,9 +1,12 @@
 <?php
 
+use App\Models\Project;
+use App\Models\Tag;
 use App\Models\Task;
 use App\Models\User;
 use Database\Seeders\ClickUpTaskSeeder;
 use Database\Seeders\UserRoleSeeder;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
     $this->seed(UserRoleSeeder::class);
@@ -44,4 +47,29 @@ test('tasks without a due date are listed with a null due date', function () {
 
     expect($tasks)->toHaveCount(1)
         ->and($tasks[0]['due_date'])->toBeNull();
+});
+
+test('the seeder puts the tasks in the Nurtured Thoughts project with real tags', function () {
+    $this->seed(ClickUpTaskSeeder::class);
+
+    $project = Project::where('name', 'Nurtured Thoughts website')->sole();
+    $tagged = fn (string $tag) => Task::whereHas('tags', fn ($tags) => $tags->where('name', $tag));
+
+    expect($project->tasks()->count())->toBe(42)
+        ->and($tagged('new page')->count())->toBe(27)
+        ->and($tagged('new page')->where('status', 'Completed')->count())->toBe(23)
+        ->and($tagged('revamp')->count())->toBe(15)
+        ->and($tagged('revamp')->where('status', 'Completed')->count())->toBe(11)
+        ->and(Task::where('task_name', 'ADHD Landing Page v1')->sole()->tags()->pluck('name')->sort()->values()->all())->toBe(['ads', 'new page'])
+        ->and(Task::where('task_name', 'ADHD Landing Page v1')->sole()->task_description)->toBe('Tags: ads, new page');
+});
+
+test('running the seeder twice leaves the tags and links unchanged', function () {
+    $this->seed(ClickUpTaskSeeder::class);
+    $tags = Tag::count();
+    $links = DB::table('tag_task')->count();
+
+    $this->seed(ClickUpTaskSeeder::class);
+
+    expect(Tag::count())->toBe($tags)->and(DB::table('tag_task')->count())->toBe($links);
 });

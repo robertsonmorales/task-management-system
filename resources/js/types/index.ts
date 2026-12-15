@@ -19,6 +19,7 @@ export interface NavItem {
 export interface SharedData {
     name: string;
     projectOptions: ProjectOption[];
+    tagOptions: string[];
     quote: { message: string; author: string };
     auth: Auth;
     flash: {
@@ -100,6 +101,7 @@ export interface Task {
         id: number;
         name: string;
     } | null;
+    tags?: string[];
 }
 
 export type AttentionReason = 'overdue' | 'today' | 'high_priority';
@@ -160,6 +162,7 @@ export interface TaskFilters {
     due: string | null;
     assignee: AssigneeFilter | null;
     project: AssigneeFilter | null;
+    tag: string | null;
     sort: TaskSortColumn | null;
     direction: SortDirection | null;
 }

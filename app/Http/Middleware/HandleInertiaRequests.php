@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Project;
+use App\Models\Tag;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -54,6 +55,7 @@ class HandleInertiaRequests extends Middleware
                         'members' => $project->members->map->only(['id', 'name', 'email'])->values(),
                     ])->all()
                 : [],
+            'tagOptions' => fn () => Tag::orderBy('name')->pluck('name')->all(),
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'message' => fn () => $request->session()->get('message'),
