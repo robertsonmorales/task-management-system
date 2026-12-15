@@ -13,7 +13,7 @@ import { usePage } from '@inertiajs/vue3';
 import { ChevronDown, Flag } from 'lucide-vue-next';
 import { computed, reactive, watch } from 'vue';
 
-export type AppliedFilters = Pick<TaskFilters, 'priority' | 'status' | 'due' | 'assignee'>;
+export type AppliedFilters = Pick<TaskFilters, 'priority' | 'status' | 'due' | 'assignee' | 'project'>;
 
 const UNASSIGNED: AssigneeFilter = { id: 'unassigned', name: 'Unassigned' };
 
@@ -29,7 +29,7 @@ const emit = defineEmits<{
     apply: [filters: AppliedFilters];
 }>();
 
-const form = reactive<AppliedFilters>({ priority: null, status: null, due: null, assignee: null });
+const form = reactive<AppliedFilters>({ priority: null, status: null, due: null, assignee: null, project: null });
 
 watch(open, (isOpen) => {
     if (isOpen) {
@@ -38,12 +38,18 @@ watch(open, (isOpen) => {
             status: props.filters.status,
             due: props.filters.due,
             assignee: props.filters.assignee,
+            project: props.filters.project,
         });
     }
 });
 
 const page = usePage<SharedData>();
 const isAdmin = computed(() => page.props.auth.user.user_role_id === 1);
+const NO_PROJECT: AssigneeFilter = { id: 'none', name: 'No project' };
+const projectFilterChoices = computed<AssigneeFilter[]>(() => [
+    NO_PROJECT,
+    ...page.props.projectOptions.map((option) => ({ id: String(option.id), name: option.name })),
+]);
 
 const isUnassignedOnly = computed({
     get: () => form.assignee?.id === UNASSIGNED.id,
@@ -63,7 +69,7 @@ function fromRadioValue(value: unknown): string | null {
 }
 
 function resetFilters() {
-    Object.assign(form, { priority: null, status: null, due: null, assignee: null });
+    Object.assign(form, { priority: null, status: null, due: null, assignee: null, project: null });
 }
 
 function applyFilters() {
@@ -82,7 +88,7 @@ function applyFilters() {
                 <DialogHeader>
                     <DialogTitle>Filter Tasks</DialogTitle>
                     <DialogDescription>
-                        Narrow down your tasks by priority, status, due date{{ isAdmin ? ', or assignee' : '' }}.
+                        Narrow down your tasks by priority, status, due date, project{{ isAdmin ? ', or assignee' : '' }}.
                     </DialogDescription>
                 </DialogHeader>
 
@@ -153,6 +159,30 @@ function applyFilters() {
                                 <DropdownMenuRadioItem :value="ANY">Any due date</DropdownMenuRadioItem>
                                 <DropdownMenuRadioItem v-for="option in DUE_DATE_OPTIONS" :key="option.value" :value="option.value">
                                     {{ option.label }}
+                                </DropdownMenuRadioItem>
+                            </DropdownMenuRadioGroup>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
+
+                <div v-if="projectFilterChoices.length > 1 || form.project" class="grid gap-2">
+                    <Label>Project</Label>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger as-child>
+                            <Button type="button" variant="outline" class="w-full justify-between">
+                                <span v-if="form.project">{{ form.project.name }}</span>
+                                <span v-else class="text-muted-foreground">Any project</span>
+                                <ChevronDown class="size-4 opacity-50" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent class="w-[--radix-dropdown-menu-trigger-width]" align="start">
+                            <DropdownMenuRadioGroup
+                                :model-value="form.project?.id ?? ANY"
+                                @update:model-value="(value) => (form.project = projectFilterChoices.find((choice) => choice.id === value) ?? null)"
+                            >
+                                <DropdownMenuRadioItem :value="ANY">Any project</DropdownMenuRadioItem>
+                                <DropdownMenuRadioItem v-for="choice in projectFilterChoices" :key="choice.id" :value="choice.id">
+                                    {{ choice.name }}
                                 </DropdownMenuRadioItem>
                             </DropdownMenuRadioGroup>
                         </DropdownMenuContent>

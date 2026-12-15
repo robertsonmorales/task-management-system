@@ -33,7 +33,8 @@ export function describeDueDate(mdy: string | null): { label: string; tone: DueT
     const dueDate = parseDueDate(mdy);
 
     if (!dueDate) {
-        return { label: mdy ?? 'No due date', tone: 'later' };
+        // return { label: mdy ?? 'No due date', tone: 'later' };
+        return { label: mdy ?? '-', tone: 'later' };
     }
 
     const today = new Date();

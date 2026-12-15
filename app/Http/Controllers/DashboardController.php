@@ -65,8 +65,8 @@ class DashboardController extends Controller
     private function openTasks(): Builder
     {
         return Task::query()
-            ->select(['id', 'task_name', 'task_description', 'due_date', 'priority', 'status', 'user_id', 'assign_to'])
-            ->with(['assignee:id,name', 'creator:id,name'])
+            ->select(['id', 'task_name', 'task_description', 'due_date', 'priority', 'status', 'user_id', 'assign_to', 'project_id'])
+            ->with(['assignee:id,name', 'creator:id,name', 'project:id,name'])
             ->myTasks()
             ->open();
     }

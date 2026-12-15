@@ -11,7 +11,7 @@ import {
 } from '@inertiajs/vue3';
 import { 
     // BookOpen, Folder, 
-    LayoutGrid, ListTodo, 
+    FolderKanban, LayoutGrid, ListTodo, 
     // Settings,
     // ListChecks
 } from 'lucide-vue-next';
@@ -31,6 +31,12 @@ const mainNavItems: NavItem[] = [
         title: 'Tasks',
         href: '/tasks',
         icon: ListTodo,
+        isActive: true
+    },
+    {
+        title: 'Projects',
+        href: '/projects',
+        icon: FolderKanban,
         isActive: true
     },
     // {

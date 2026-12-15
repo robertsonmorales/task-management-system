@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Project;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -45,10 +46,18 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'projectOptions' => fn () => $request->user()
+                ? Project::visibleTo($request->user())->active()->with('members:id,name,email')->orderBy('name')->get(['id', 'name'])
+                    ->map(fn (Project $project): array => [
+                        'id' => $project->id,
+                        'name' => $project->name,
+                        'members' => $project->members->map->only(['id', 'name', 'email'])->values(),
+                    ])->all()
+                : [],
             'flash' => [
-                'success' => fn() => $request->session()->get('success'),
-                'message' => fn() => $request->session()->get('message')
-            ]
+                'success' => fn () => $request->session()->get('success'),
+                'message' => fn () => $request->session()->get('message'),
+            ],
         ]);
     }
 }
