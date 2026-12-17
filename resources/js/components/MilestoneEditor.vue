@@ -5,7 +5,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { splitEvenly } from '@/lib/milestones';
-import type { MilestoneDraft, TagChoice } from '@/types';
+import type { MilestoneDraft, SharedData, TagChoice } from '@/types';
 import { router } from '@inertiajs/vue3';
 import { ArrowDown, ArrowUp, Plus, Trash, X } from 'lucide-vue-next';
 import { computed, reactive, ref, watch } from 'vue';
@@ -64,7 +64,12 @@ function applySplit() {
 function save() {
     router.put(route('projects.milestones.update', { project: props.projectId }), { milestones: rows.value } as never, {
         preserveScroll: true,
-        onSuccess: () => (open.value = false),
+        // A refused save still answers 200 with a flash, so keep the dialog (and the typed edits) open then.
+        onSuccess: (page) => {
+            if ((page.props as unknown as SharedData).flash.success) {
+                open.value = false;
+            }
+        },
     });
 }
 </script>

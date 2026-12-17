@@ -176,7 +176,7 @@ class ProjectController extends Controller
                 'milestones.*.name' => 'required|string|max:255',
                 'milestones.*.targets' => 'required|array|min:1',
                 'milestones.*.targets.*.tag_id' => 'required|integer|exists:tags,id',
-                'milestones.*.targets.*.target' => 'required|integer|min:1',
+                'milestones.*.targets.*.target' => 'required|integer|min:1|max:1000000',
             ]);
             $milestones = array_values($validated['milestones']);
 
@@ -210,13 +210,15 @@ class ProjectController extends Controller
             $seen = [];
 
             foreach ($milestone['targets'] as $target) {
-                $tagName = Tag::whereKey($target['tag_id'])->value('name');
-
                 if (isset($seen[$target['tag_id']])) {
+                    $tagName = Tag::whereKey($target['tag_id'])->value('name');
+
                     throw ValidationException::withMessages(['milestones' => "Milestone \"{$milestone['name']}\" has a duplicate target for {$tagName}."]);
                 }
 
                 if ($target['target'] < ($previous[$target['tag_id']] ?? 0)) {
+                    $tagName = Tag::whereKey($target['tag_id'])->value('name');
+
                     throw ValidationException::withMessages(['milestones' => "Targets for {$tagName} cannot go down from one milestone to the next."]);
                 }
 

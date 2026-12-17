@@ -98,6 +98,7 @@ dataset('invalid milestone lists', [
     'the same tag twice' => [fn ($t) => [milestoneInput('A', [[$t->page->id, 1], [$t->page->id, 2]])], 'duplicate'],
     'an unknown tag' => [fn ($t) => [milestoneInput('A', [[9999, 1]])], 'invalid'],
     'a target of zero' => [fn ($t) => [milestoneInput('A', [[$t->page->id, 0]])], 'at least 1'],
+    'a target over 1,000,000' => [fn ($t) => [milestoneInput('A', [[$t->page->id, 1000001]])], 'greater than 1000000'],
     'a blank name' => [fn ($t) => [milestoneInput('', [[$t->page->id, 1]])], 'name'],
     'more than 50 milestones' => [fn ($t) => array_map(fn ($n) => milestoneInput("M{$n}", [[$t->page->id, $n]]), range(1, 51)), 'more than 50'],
 ]);
@@ -111,3 +112,10 @@ test('invalid lists are rejected and the stored list is unchanged', function (Cl
 
     expect(Milestone::pluck('name')->all())->toBe(['Keep'])->and(MilestoneTarget::count())->toBe(1);
 })->with('invalid milestone lists');
+
+test('a target of exactly 1,000,000 is accepted', function () {
+    saveMilestones($this, $this->owner, $this->project, [milestoneInput('A', [[$this->page->id, 1000000]])])
+        ->assertSessionHas('success', true);
+
+    expect(MilestoneTarget::sole()->target)->toBe(1000000);
+});
