@@ -2,6 +2,8 @@
 
 namespace Database\Seeders;
 
+use App\Models\Project;
+use App\Models\Task;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -65,6 +67,9 @@ class ClickUpTaskSeeder extends Seeder
      */
     public function run(): void
     {
+        $this->call(ProjectSeeder::class);
+
+        $projectId = Project::where('name', 'Nurtured Thoughts website')->value('id');
         $assigneeId = User::where('email', 'robertsonmorales23@gmail.com')->firstOrFail()->id;
 
         foreach (self::TASKS as $row) {
@@ -78,11 +83,14 @@ class ClickUpTaskSeeder extends Seeder
                 'due_date' => $dueDate,
                 'priority' => $priority,
                 'status' => $status,
+                'project_id' => $projectId,
                 'user_id' => $assigneeId,
                 'assign_to' => $isAssigned ? $assigneeId : null,
                 'created_at' => $timestamp,
                 'updated_at' => $timestamp,
             ]);
+
+            Task::where('task_name', $name)->sole()->syncTags(array_map('trim', explode(',', $tags)));
         }
     }
 }

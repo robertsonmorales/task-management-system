@@ -2,6 +2,7 @@
 import AssigneeSearchSelect from '@/components/AssigneeSearchSelect.vue';
 import InputError from '@/components/InputError.vue';
 import RichTextEditor from '@/components/RichTextEditor.vue';
+import TagInput from '@/components/TagInput.vue';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -23,6 +24,7 @@ export interface NewTaskPayload {
     status: Status;
     assign_to?: number;
     project_id: number | null;
+    tags: string[];
 }
 
 export interface UpdateTaskPayload extends NewTaskPayload {
@@ -48,6 +50,7 @@ interface FormState {
     status: Status;
     assignee: AssigneeOption | null;
     project: ProjectOption | null;
+    tags: string[];
 }
 
 function defaultForm(): FormState {
@@ -59,6 +62,7 @@ function defaultForm(): FormState {
         status: 'Pending',
         assignee: null,
         project: null,
+        tags: [],
     };
 }
 
@@ -78,6 +82,7 @@ function formStateFromTask(task: Task): FormState {
         status: task.status,
         assignee: task.assign_to ? { id: task.assign_to.id, name: task.assign_to.name, email: '' } : null,
         project: task.project ? projectOptionFor(task) : null,
+        tags: [...(task.tags ?? [])],
     };
 }
 
@@ -166,6 +171,7 @@ function submitTask() {
         priority: form.priority,
         status: form.status,
         project_id: form.project?.id ?? null,
+        tags: form.tags,
         ...(needsAssignee.value && form.assignee ? { assign_to: form.assignee.id } : {}),
     };
 
@@ -271,6 +277,11 @@ function submitTask() {
                             </DropdownMenuRadioGroup>
                         </DropdownMenuContent>
                     </DropdownMenu>
+                </div>
+
+                <div class="grid gap-2">
+                    <Label>Tags</Label>
+                    <TagInput v-model="form.tags" :suggestions="page.props.tagOptions" />
                 </div>
 
                 <div v-if="needsAssignee" class="grid gap-2">

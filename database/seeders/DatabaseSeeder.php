@@ -23,6 +23,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             UserRoleSeeder::class,
             UserSeeder::class,
+            TagSeeder::class,
             ClickUpTaskSeeder::class,
             ProjectSeeder::class,
         ]);

@@ -13,7 +13,7 @@ import { usePage } from '@inertiajs/vue3';
 import { ChevronDown, Flag } from 'lucide-vue-next';
 import { computed, reactive, watch } from 'vue';
 
-export type AppliedFilters = Pick<TaskFilters, 'priority' | 'status' | 'due' | 'assignee' | 'project'>;
+export type AppliedFilters = Pick<TaskFilters, 'priority' | 'status' | 'due' | 'assignee' | 'project' | 'tag'>;
 
 const UNASSIGNED: AssigneeFilter = { id: 'unassigned', name: 'Unassigned' };
 
@@ -29,7 +29,7 @@ const emit = defineEmits<{
     apply: [filters: AppliedFilters];
 }>();
 
-const form = reactive<AppliedFilters>({ priority: null, status: null, due: null, assignee: null, project: null });
+const form = reactive<AppliedFilters>({ priority: null, status: null, due: null, assignee: null, project: null, tag: null });
 
 watch(open, (isOpen) => {
     if (isOpen) {
@@ -39,6 +39,7 @@ watch(open, (isOpen) => {
             due: props.filters.due,
             assignee: props.filters.assignee,
             project: props.filters.project,
+            tag: props.filters.tag,
         });
     }
 });
@@ -69,7 +70,7 @@ function fromRadioValue(value: unknown): string | null {
 }
 
 function resetFilters() {
-    Object.assign(form, { priority: null, status: null, due: null, assignee: null, project: null });
+    Object.assign(form, { priority: null, status: null, due: null, assignee: null, project: null, tag: null });
 }
 
 function applyFilters() {
@@ -88,7 +89,7 @@ function applyFilters() {
                 <DialogHeader>
                     <DialogTitle>Filter Tasks</DialogTitle>
                     <DialogDescription>
-                        Narrow down your tasks by priority, status, due date, project{{ isAdmin ? ', or assignee' : '' }}.
+                        Narrow down your tasks by priority, status, due date, project, tag{{ isAdmin ? ', or assignee' : '' }}.
                     </DialogDescription>
                 </DialogHeader>
 
@@ -184,6 +185,25 @@ function applyFilters() {
                                 <DropdownMenuRadioItem v-for="choice in projectFilterChoices" :key="choice.id" :value="choice.id">
                                     {{ choice.name }}
                                 </DropdownMenuRadioItem>
+                            </DropdownMenuRadioGroup>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
+
+                <div v-if="page.props.tagOptions.length || form.tag" class="grid gap-2">
+                    <Label>Tag</Label>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger as-child>
+                            <Button type="button" variant="outline" class="w-full justify-between">
+                                <span v-if="form.tag">{{ form.tag }}</span>
+                                <span v-else class="text-muted-foreground">Any tag</span>
+                                <ChevronDown class="size-4 opacity-50" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent class="max-h-72 w-[--radix-dropdown-menu-trigger-width] overflow-y-auto" align="start">
+                            <DropdownMenuRadioGroup :model-value="form.tag ?? ANY" @update:model-value="(value) => (form.tag = fromRadioValue(value))">
+                                <DropdownMenuRadioItem :value="ANY">Any tag</DropdownMenuRadioItem>
+                                <DropdownMenuRadioItem v-for="name in page.props.tagOptions" :key="name" :value="name">{{ name }}</DropdownMenuRadioItem>
                             </DropdownMenuRadioGroup>
                         </DropdownMenuContent>
                     </DropdownMenu>

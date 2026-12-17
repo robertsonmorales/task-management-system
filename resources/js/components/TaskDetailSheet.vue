@@ -88,6 +88,13 @@ function editTask() {
 
                         <dt class="text-muted-foreground">Project</dt>
                         <dd>{{ task.project?.name ?? 'No project' }}</dd>
+                        <dt class="text-muted-foreground">Tags</dt>
+                        <dd>
+                            <span v-if="task.tags?.length" class="flex flex-wrap gap-1">
+                                <span v-for="tag in task.tags" :key="tag" class="rounded-full bg-muted px-2 py-0.5 text-xs">{{ tag }}</span>
+                            </span>
+                            <span v-else>No tags</span>
+                        </dd>
                         <dt class="text-muted-foreground">Assignee</dt>
                         <dd>{{ task.assign_to?.name ?? 'Unassigned' }}</dd>
 
