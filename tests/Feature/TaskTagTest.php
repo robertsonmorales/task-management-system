@@ -131,3 +131,19 @@ test('a tag name with a percent sign matches literally', function () {
         ->has('tasks.data', 1)
         ->where('tasks.data.0.task_name', 'Exact'));
 });
+
+test('tag names are not shared with guests', function () {
+    Tag::named('secret-client');
+
+    $this->get('/login')->assertOk()->assertDontSee('secret-client', false);
+});
+
+test('updating with an empty tag list clears all tags', function () {
+    $user = User::factory()->create();
+    $task = taggedTask($user, 'Tagged', ['a', 'b']);
+
+    $this->actingAs($user)->put("/tasks/{$task->id}", tagTaskPayload(['task_name' => 'Tagged', 'assign_to' => $user->id, 'tags' => []]))
+        ->assertSessionHas('success', true);
+
+    expect($task->tags()->count())->toBe(0);
+});

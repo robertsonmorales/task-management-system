@@ -55,7 +55,7 @@ class HandleInertiaRequests extends Middleware
                         'members' => $project->members->map->only(['id', 'name', 'email'])->values(),
                     ])->all()
                 : [],
-            'tagOptions' => fn () => Tag::orderBy('name')->pluck('name')->all(),
+            'tagOptions' => fn () => $request->user() ? Tag::orderBy('name')->pluck('name')->all() : [],
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'message' => fn () => $request->session()->get('message'),
