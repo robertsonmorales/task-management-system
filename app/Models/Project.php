@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class Project extends Model
 {
@@ -43,6 +44,30 @@ class Project extends Model
     public function tasks(): HasMany
     {
         return $this->hasMany(Task::class);
+    }
+
+    public function milestones(): HasMany
+    {
+        return $this->hasMany(Milestone::class)->orderBy('position');
+    }
+
+    /**
+     * Completed tasks of this project per tag, keyed by tag id.
+     *
+     * @return array<int, int>
+     */
+    public function completedTagCounts(): array
+    {
+        return DB::table('tag_task')
+            ->join('tasks', 'tasks.id', '=', 'tag_task.task_id')
+            ->where('tasks.project_id', $this->id)
+            ->where('tasks.status', 'Completed')
+            ->groupBy('tag_task.tag_id')
+            ->orderBy('tag_task.tag_id')
+            ->selectRaw('tag_task.tag_id, count(*) as total')
+            ->pluck('total', 'tag_id')
+            ->map(fn ($total) => (int) $total)
+            ->all();
     }
 
     /**

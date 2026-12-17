@@ -5,8 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { BreadcrumbItem, Project } from '@/types';
-import { Head, router } from '@inertiajs/vue3';
-import { Archive, ArchiveRestore, Pencil, Plus, Trash, Users } from 'lucide-vue-next';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { Archive, ArchiveRestore, Eye, Pencil, Plus, Trash, Users } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Projects', href: '/projects' }];
@@ -98,7 +98,11 @@ function setArchived(project: Project, archived: boolean) {
                         {{ project.tasks_count }} {{ project.tasks_count === 1 ? 'task' : 'tasks' }}
                     </p>
 
-                    <div v-if="project.can_manage" class="mt-auto flex flex-wrap gap-1">
+                    <div class="mt-auto flex flex-wrap gap-1">
+                        <Button as-child variant="outline" size="sm" class="gap-1">
+                            <Link :href="route('projects.show', { project: project.id })"><Eye class="size-4" />View</Link>
+                        </Button>
+                        <template v-if="project.can_manage">
                         <Button variant="outline" size="sm" class="gap-1" @click="openMembers(project)"><Users class="size-4" />Members</Button>
                         <Button variant="outline" size="sm" class="gap-1" @click="openForm(project)"><Pencil class="size-4" />Edit</Button>
                         <Button v-if="project.archived_at" variant="outline" size="sm" class="gap-1" @click="setArchived(project, false)">
@@ -108,6 +112,7 @@ function setArchived(project: Project, archived: boolean) {
                             <Archive class="size-4" />Archive
                         </Button>
                         <Button variant="outline" size="sm" class="gap-1 text-destructive" @click="openDelete(project)"><Trash class="size-4" />Delete</Button>
+                        </template>
                     </div>
                 </li>
             </ul>

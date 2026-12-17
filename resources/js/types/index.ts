@@ -189,3 +189,49 @@ export interface Paginated<T> {
 }
 
 export type BreadcrumbItemType = BreadcrumbItem;
+
+export interface TagProgress {
+    id: number;
+    name: string;
+    done: number;
+    target: number;
+    percent: number;
+}
+
+export interface MilestoneProgressTag extends TagProgress {
+    remaining: number;
+}
+
+export interface MilestoneCard {
+    name: string;
+    state: 'ready' | 'not_ready' | 'locked';
+    percent: number;
+    tags: MilestoneProgressTag[];
+}
+
+export interface ProjectProgress {
+    overall_percent: number;
+    tags: TagProgress[];
+    milestones: MilestoneCard[];
+}
+
+export interface ProjectPageProject {
+    id: number;
+    name: string;
+    description: string | null;
+    owner: { id: number; name: string } | null;
+    archived_at: string | null;
+    can_manage: boolean;
+    tasks_count: number;
+    completed_count: number;
+}
+
+export interface MilestoneDraft {
+    name: string;
+    targets: { tag_id: number; target: number }[];
+}
+
+export interface TagChoice {
+    id: number;
+    name: string;
+}

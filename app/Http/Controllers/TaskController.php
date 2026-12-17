@@ -19,9 +19,9 @@ class TaskController extends Controller
 {
     protected $task;
 
-    protected static $PAGE_SIZE = 10;
+    protected static $PAGE_SIZE = 25;
 
-    protected static $ALLOWED_PAGE_SIZES = [10, 25, 50, 100];
+    protected static $ALLOWED_PAGE_SIZES = [25, 50, 100];
 
     protected static $PRIORITIES = ['Low', 'Normal', 'High', 'Urgent'];
 

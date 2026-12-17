@@ -26,6 +26,7 @@ class DatabaseSeeder extends Seeder
             TagSeeder::class,
             ClickUpTaskSeeder::class,
             ProjectSeeder::class,
+            MilestoneSeeder::class,
         ]);
     }
 }
