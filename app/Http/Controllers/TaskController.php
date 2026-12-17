@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Log;
 use Session;
@@ -107,17 +108,21 @@ class TaskController extends Controller
                 'assign_to' => $this->assigneeRules($request),
             ]);
 
-            $task = $this->task->create([
-                'project_id' => $request->input('project_id'),
-                'task_name' => sanitizer($request->input('task_name')),
-                'task_description' => $request->input('task_description'),
-                'due_date' => sanitizer($request->input('due_date')),
-                'priority' => sanitizer($request->input('priority')),
-                'user_id' => auth()->id(),
-                'assign_to' => $this->resolveAssigneeId($request),
-                'status' => $request->input('status') ?? 'Pending',
-            ]);
-            $task->syncTags($tags ?? []);
+            $task = DB::transaction(function () use ($request, $tags) {
+                $task = $this->task->create([
+                    'project_id' => $request->input('project_id'),
+                    'task_name' => sanitizer($request->input('task_name')),
+                    'task_description' => $request->input('task_description'),
+                    'due_date' => sanitizer($request->input('due_date')),
+                    'priority' => sanitizer($request->input('priority')),
+                    'user_id' => auth()->id(),
+                    'assign_to' => $this->resolveAssigneeId($request),
+                    'status' => $request->input('status') ?? 'Pending',
+                ]);
+                $task->syncTags($tags ?? []);
+
+                return $task;
+            });
 
             return $this->goToLandingPage(true, 'Task added successfully.');
 
@@ -165,20 +170,22 @@ class TaskController extends Controller
                 'assign_to' => $this->assigneeRules($request, $task),
             ]);
 
-            $task->update([
-                'task_name' => sanitizer($request->input('task_name')),
-                'task_description' => $request->input('task_description'),
-                'due_date' => sanitizer($request->input('due_date')),
-                'priority' => sanitizer($request->input('priority')),
-                'project_id' => $this->effectiveProject($request, $task)?->id,
-                'assign_to' => $this->resolveAssigneeId($request, $task),
-                'status' => sanitizer($request->input('status')),
-                'updated_by' => auth()->id(),
-            ]);
+            DB::transaction(function () use ($request, $task, $tags) {
+                $task->update([
+                    'task_name' => sanitizer($request->input('task_name')),
+                    'task_description' => $request->input('task_description'),
+                    'due_date' => sanitizer($request->input('due_date')),
+                    'priority' => sanitizer($request->input('priority')),
+                    'project_id' => $this->effectiveProject($request, $task)?->id,
+                    'assign_to' => $this->resolveAssigneeId($request, $task),
+                    'status' => sanitizer($request->input('status')),
+                    'updated_by' => auth()->id(),
+                ]);
 
-            if ($tags !== null) {
-                $task->syncTags($tags);
-            }
+                if ($tags !== null) {
+                    $task->syncTags($tags);
+                }
+            });
 
             return $this->goToLandingPage(true, 'Task updated successfully.');
         } catch (\Throwable $th) {
