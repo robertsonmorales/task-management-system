@@ -29,7 +29,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::resource('/tasks', TaskController::class);
 
-    Route::resource('/projects', ProjectController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::resource('/projects', ProjectController::class)->only(['index', 'show', 'store', 'update', 'destroy']);
+    Route::put('/projects/{project}/milestones', [ProjectController::class, 'updateMilestones'])->name('projects.milestones.update');
     Route::patch('/projects/{project}/archive', [ProjectController::class, 'archive'])->name('projects.archive');
     Route::patch('/projects/{project}/unarchive', [ProjectController::class, 'unarchive'])->name('projects.unarchive');
     Route::post('/projects/{project}/members', [ProjectController::class, 'storeMember'])->name('projects.members.store');
